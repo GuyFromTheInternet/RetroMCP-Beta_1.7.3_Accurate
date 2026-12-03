@@ -22,6 +22,8 @@ public class Version {
 	public String mainClass;
 	public String minecraftArguments;
 	public Arguments arguments;
+	/** The Java runtime Mojang's launcher runs this version on; null if the JSON names none */
+	public JavaVersion javaVersion;
 
 	public static Version from(JSONObject obj) {
 		if (obj == null) {
@@ -45,8 +47,25 @@ public class Version {
 				mainClass = obj.getString("mainClass");
 				arguments = Arguments.from(obj.optJSONObject("arguments"));
 				minecraftArguments = obj.optString("minecraftArguments", null);
+				javaVersion = JavaVersion.from(obj.optJSONObject("javaVersion"));
 			}
 		};
+	}
+
+	public static class JavaVersion {
+		/** Name of the runtime in Mojang's index (jre-legacy: Java 8) */
+		public String component;
+		public int majorVersion;
+
+		public static JavaVersion from(JSONObject obj) {
+			if (obj == null) {
+				return null;
+			}
+			JavaVersion v = new JavaVersion();
+			v.component = obj.getString("component");
+			v.majorVersion = obj.optInt("majorVersion");
+			return v;
+		}
 	}
 
 	public static class Arguments {

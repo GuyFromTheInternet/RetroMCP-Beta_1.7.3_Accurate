@@ -29,6 +29,7 @@ public enum TaskParameter {
 	SOURCE_VERSION("source", Integer.class, 8),
 	TARGET_VERSION("target", Integer.class, -1),
 	JAVA_HOME("javahome", String.class, ""),
+	GAME_JAVA("gamejava", String.class, ""),
 	JAVAC_ARGS("javacargs", String.class, ""),
 	EXCLUDED_CLASSES("excludedclasses", String.class, ""),
 	DECOMPILE_RESOURCES("resources", Boolean.class, false),

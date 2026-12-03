@@ -14,7 +14,8 @@ server, with the names of [Beta_1.7.3_Accurate](https://github.com/GuyFromTheInt
 
 ## Using
 
-1. Install JDK 17 or newer. Vineflower needs 17, and the game runs on it too (see the table below).
+1. Install JDK 17 or newer to run RetroMCP. Vineflower, the decompiler, needs 17. The game itself does not run on it: it
+   runs on Java 8, as it was made to (see "The Java the game runs on").
 2. Download `RetroMCP-Java-CLI.jar` from [Releases](https://github.com/GuyFromTheInternet/RetroMCP-Beta_1.7.3_Accurate/releases),
    put it in an empty folder and run it there:
 
@@ -24,8 +25,8 @@ server, with the names of [Beta_1.7.3_Accurate](https://github.com/GuyFromTheInt
    java -jar RetroMCP-Java-CLI.jar decompile server
    ```
 
-   `setup` downloads the client, libraries and sounds from Mojang, and the server jar (which Mojang no longer hosts) from
-   the Omniarchive vault. Both are checked against their SHA-1. The source ends up in `minecraft/src` and
+   `setup` downloads the client, libraries, sounds and the Java 8 the game runs on from Mojang, and the server jar (which
+   Mojang no longer hosts) from the Omniarchive vault. Everything is checked against its SHA-1. The source ends up in `minecraft/src` and
    `minecraft_server/src`.
 3. Change the code, then use the usual tasks: `recompile`, `start client`, `start server`, `reobfuscate`,
    `build [-fullbuild]`, `start <side> -runbuild [-fullbuild]`, `createpatch`, `updatemd5`.
@@ -46,9 +47,28 @@ check below runs.
 | Mappings | `conf/mappings.tiny` | `conf/<side>.tiny`: Tiny v2, `official` → `named`, with `p` and `v` lines for every variable. `conf/<side>.attributes.tsv` carries what Tiny has no place for: generic signatures, inner classes, enclosing methods, throws lists, and the variable tables (slot, range, type) that go with the `p` and `v` lines. Without these files, `conf/mappings.tiny` is read as before. |
 | Patches | many per version | `conf/<side>.patch`: the 4 client files and 2 server files where Vineflower's output does not compile or compiles to other bytecode |
 | Recompile target | the JDK's default | `-source=8`, the bytecode the patches are checked against |
-| Starting the client | LaunchWrapper | `start/AppletLauncher`: LaunchWrapper casts the class loader to `URLClassLoader`, which fails on Java 9+. The fork starts the applet itself. Sounds and music go to `game/resources/<name>`, where b1.7.3 looks for them. |
+| Java the game runs on | the Java that runs RetroMCP | Mojang's Java 8, downloaded by `setup` (see below) |
+| Starting the client | LaunchWrapper | RetroMCP's applet launcher (`src/launcher`, compiled for Java 8). Sounds and music go to `game/resources/<name>`, where b1.7.3 looks for them. |
 | `-runbuild` without a build | starts the unchanged game | stops with a message |
 | Merged workspaces | yes | not yet. Decompile the client and the server on their own. |
+
+### The Java the game runs on
+
+b1.7.3 was made for Java 8 and older, and newer Java changes how it looks. Java 9+ scales windows with the display
+scaling of Windows, and LWJGL 2 does not, so on a scaled display the picture is smaller than the window with white bars
+around it. That is measured here: at 115% scaling, the GL area covers 76% of the window on Java 17 and all of it on Java 8.
+
+So the game runs on Java 8, the way Mojang's own launcher runs it today:
+
+* **The runtime.** The version JSON names the runtime (`"javaVersion": jre-legacy`, Java 8). `setup` downloads it from
+  Mojang's runtime index into `libraries/runtime/jre-legacy`, checking each file against Mojang's SHA-1. Mojang has it
+  for Windows, Linux and Intel Macs.
+* **Your own Java.** `-gamejava=<Java home>` runs the game on a Java you choose. Where there is no runtime (Apple
+  Silicon), the game runs on RetroMCP's Java with a warning.
+* **No LaunchWrapper.** The client is started by RetroMCP's own applet launcher, not Mojang's LaunchWrapper. LaunchWrapper
+  parses `net.minecraft.client.Minecraft` with ASM 4, which reads class files up to Java 7, and javac 17 writes Java 8 ones
+  at the least. For the same reason, Mojang's launcher cannot start a jar from this fork in which `Minecraft.java` was
+  changed. Other changed classes are fine there.
 
 ### Reobfuscation
 
@@ -91,9 +111,10 @@ to get things right, so it checks:
 5. **A changed method in `Minecraft` and `MinecraftServer`.** Exactly the classes of that file go into the build, and the
    original jar with them passes the same check.
 
-Tested by hand on top of that, with JDK 17 on Windows:
+Tested by hand on top of that: RetroMCP on JDK 17, the game on Mojang's Java 8, Windows at 115% display scaling.
 
-* `start client` and `start server` from the decompiled source.
+* `start client` and `start server` from the decompiled source. The client's GL area fills its window; the sizes of
+  both were measured.
 * A changed `Minecraft` and `MinecraftServer` built with `build -fullbuild` and started with `start -runbuild -fullbuild`:
   the server reached "Done" with the changed message, and the client printed its changed line and kept running.
 
@@ -115,6 +136,8 @@ python scripts/export_retromcp.py [path to this fork] --check   # exit 1 when da
   `MobSpawner` spawn loop.
 * `-stripgenerics` drops the variable tables too, so every variable is called `varN` again.
 * `-resources` copies the jar's resources (textures, lang files) into the source folder.
+* `-gamejava=<Java home>` runs the game on that Java instead of the one `setup` downloaded.
+* `-runargs=-Xms512M,-Xmx1G` sets the game's JVM arguments (comma separated).
 
 ## Building
 

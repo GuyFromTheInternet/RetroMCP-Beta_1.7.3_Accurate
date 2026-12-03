@@ -265,7 +265,8 @@ public class MainCLI extends MCP {
 			} else {
 				TaskParameter param = TaskParameterMap.get(name);
 				if (param != null) {
-					safeSetParameter(param, value.toString());
+					// -runargs=a,b arrives as an array: join it again instead of passing the array's toString()
+					safeSetParameter(param, value instanceof String[] ? String.join(",", (String[]) value) : value.toString());
 				} else {
 					log("Unrecognized option: " + name);
 				}

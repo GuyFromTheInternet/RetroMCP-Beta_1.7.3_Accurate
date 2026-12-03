@@ -133,6 +133,7 @@ task.param.setup = Setup version
 task.param.source = Set a specific source version
 task.param.target = Set a specific target version
 task.param.javahome = Set JAVA_HOME used for compiling
+task.param.gamejava = Java home the game runs on (empty: the one setup downloaded)
 task.param.javacargs = Set Java compiler arguments
 task.param.resources = Keep resources
 task.param.generics = Guess generics

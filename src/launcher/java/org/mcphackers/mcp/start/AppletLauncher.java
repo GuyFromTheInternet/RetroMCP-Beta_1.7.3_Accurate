@@ -20,11 +20,11 @@ import java.util.Map;
  * Starts a Minecraft version that is an applet (classic to beta), the way the launcher did: a window, an applet stub that
  * answers the username and session parameters, and the game folder set in the static File field the game keeps it in.
  *
- * <p>Mojang's launchwrapper does the same, but it needs Java 8 (it takes the system class loader for a URLClassLoader).
- * RetroMCP puts this class alone in a jar on the game's class path. Arguments, as in the launcher JSON of these versions:
+ * <p>Mojang's launchwrapper does the same, but its ASM 4 cannot read the class files javac writes (Java 8 and newer).
+ * RetroMCP puts this class alone in a jar on the game's class path. It runs in the game's JVM, so it is compiled for Java 8
+ * (task compileAppletLauncher), the Java Mojang runs these versions on. Arguments, as in the launcher JSON of these versions:
  * {@code <username> <session> --gameDir <dir> [--assetsDir <dir>]}
  */
-@SuppressWarnings("removal")
 public class AppletLauncher extends Applet implements AppletStub, WindowListener {
 	private final Map<String, String> params = new HashMap<>();
 	private Applet applet;

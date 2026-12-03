@@ -6,7 +6,7 @@ allprojects {
 	apply plugin: "java"
 	apply plugin: "maven-publish"
 
-	def retromcp_version = '1.2.1-accurate.1'
+	def retromcp_version = '1.2.1-accurate.2'
 
 	repositories {
 		mavenCentral()
@@ -125,3 +125,15 @@ def accurateData = tasks.register("accurateData") {
 	}
 }
 sourceSets.main.resources.srcDir(files(accurateOut).builtBy(accurateData))
+
+// RetroMCP's applet launcher runs in the game's JVM, Java 8 (Mojang's jre-legacy): compiled for Java 8 and carried as a
+// resource, retromcp-launcher/..., which TaskRun writes into libraries/retromcp/applet-launcher.jar
+def launcherOut = layout.buildDirectory.dir("generated/launcher")
+def compileAppletLauncher = tasks.register("compileAppletLauncher", JavaCompile) {
+	source = fileTree("src/launcher/java")
+	classpath = files()
+	destinationDirectory = launcherOut.map { it.dir("retromcp-launcher") }
+	options.release = 8
+	options.encoding = "UTF-8"
+}
+sourceSets.main.resources.srcDir(files(launcherOut).builtBy(compileAppletLauncher))

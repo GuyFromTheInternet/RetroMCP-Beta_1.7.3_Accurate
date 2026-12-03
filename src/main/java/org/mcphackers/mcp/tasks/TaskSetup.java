@@ -16,6 +16,7 @@ import org.mcphackers.mcp.tasks.mode.TaskParameter;
 import org.mcphackers.mcp.tools.FileUtil;
 import org.mcphackers.mcp.tools.Util;
 import org.mcphackers.mcp.tools.versions.DownloadData;
+import org.mcphackers.mcp.tools.versions.JavaRuntime;
 import org.mcphackers.mcp.tools.versions.VersionParser;
 import org.mcphackers.mcp.tools.versions.VersionParser.VersionData;
 import org.mcphackers.mcp.tools.versions.json.Version;
@@ -74,6 +75,18 @@ public class TaskSetup extends TaskStaged {
 					Path natives = MCPPaths.get(mcp, NATIVES);
 					for (Path nativeArchive : DownloadData.getNatives(MCPPaths.get(mcp, LIB), versionJson)) {
 						FileUtil.extract(nativeArchive, natives);
+					}
+					// The Java the game runs on, from Mojang, as its launcher does (jre-legacy: Java 8)
+					if (versionJson.javaVersion != null) {
+						String component = versionJson.javaVersion.component;
+						String runtime = JavaRuntime.download(component, MCPPaths.get(mcp, RUNTIME).resolve(component),
+								(file, percent) -> setProgress(getLocalizedStage("download", component + "/" + file), Math.min(99, 3 + percent * 97 / 100)));
+						if (runtime == null) {
+							addMessage("Mojang has no Java runtime '" + component + "' for this system. The game will run on the Java that runs RetroMCP; set "
+									+ TaskParameter.GAME_JAVA.name + " to a Java " + versionJson.javaVersion.majorVersion + " to run it as it was made to run.", Task.WARNING);
+						} else {
+							mcp.log("Java the game runs on: " + component + " " + runtime);
+						}
 					}
 					try (BufferedWriter writer = Files.newBufferedWriter(MCPPaths.get(mcp, VERSION))) {
 						versionJsonObj.write(writer, 1, 0);

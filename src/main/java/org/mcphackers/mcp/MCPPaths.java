@@ -17,6 +17,8 @@ public class MCPPaths {
 	public static final String JAR_ORIGINAL = JARS + "minecraft_%s.jar";
 
 	public static final String NATIVES = LIB + "natives";
+	/** Java runtimes of Mojang's, one folder per runtime name (jre-legacy) */
+	public static final String RUNTIME = LIB + "runtime/";
 
 	public static final String BUILD_ZIP = BUILD + "minecraft_%s.zip";
 	public static final String BUILD_JAR = BUILD + "minecraft_%s.jar";
