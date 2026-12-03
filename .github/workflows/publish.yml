@@ -32,5 +32,4 @@ jobs:
           files: |
             RetroMCP-Java-CLI.jar
             RetroMCP-Java-GUI.jar
-            LICENSE
           repo-token: ${{ secrets.GITHUB_TOKEN }}
