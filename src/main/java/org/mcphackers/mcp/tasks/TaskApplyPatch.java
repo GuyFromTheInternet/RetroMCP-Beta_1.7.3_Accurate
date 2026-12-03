@@ -22,6 +22,7 @@ public class TaskApplyPatch extends TaskStaged {
 	public static void patch(Task task, Path base, Path out, Path patches) throws IOException {
 		ByteArrayOutputStream logger = new ByteArrayOutputStream();
 		PatchOperation patchOperation = PatchOperation.builder()
+				.lineSeparator(task.mcp.getOptions().getSourceLineSeparator())
 				.basePath(base)
 				.patchesPath(patches)
 				.outputPath(out)

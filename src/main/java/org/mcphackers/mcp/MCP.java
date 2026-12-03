@@ -30,7 +30,7 @@ import org.mcphackers.mcp.tools.versions.VersionParser;
 import org.mcphackers.mcp.tools.versions.json.Version;
 
 public abstract class MCP {
-	public static final String VERSION = "v1.2.1-accurate.2";
+	public static final String VERSION = "v1.2.1-accurate.3";
 	/** RetroMCP, which this fork is based on */
 	public static final String GITHUB_URL = "https://github.com/MCPHackers/RetroMCP-Java";
 	/** Where the mappings of this fork come from */

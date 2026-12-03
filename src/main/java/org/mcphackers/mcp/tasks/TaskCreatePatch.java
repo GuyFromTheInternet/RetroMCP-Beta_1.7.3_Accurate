@@ -3,6 +3,7 @@ package org.mcphackers.mcp.tasks;
 import static org.mcphackers.mcp.MCPPaths.*;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -41,6 +42,7 @@ public class TaskCreatePatch extends TaskStaged {
 
 	public boolean createDiffOperation(Path aPath, Path bPath, Path outputPath) throws Exception {
 		DiffOperation diffOperation = DiffOperation.builder()
+				.lineSeparator(mcp.getOptions().getSourceLineSeparator())
 				.aPath(aPath)
 				.bPath(bPath)
 				.aPrefix(null)
@@ -49,6 +51,13 @@ public class TaskCreatePatch extends TaskStaged {
 				.outputPath(outputPath)
 				.filter(p -> p.endsWith(".java"))
 				.build();
-		return diffOperation.doDiff();
+		boolean changed = diffOperation.doDiff();
+		// The library writes a diff of folders with the system's line separator whatever lineSeparator says
+		String separator = mcp.getOptions().getSourceLineSeparator();
+		if (Files.isRegularFile(outputPath)) {
+			String text = new String(Files.readAllBytes(outputPath), StandardCharsets.UTF_8).replace("\r\n", "\n");
+			Files.write(outputPath, (separator.equals("\n") ? text : text.replace("\n", separator)).getBytes(StandardCharsets.UTF_8));
+		}
+		return changed;
 	}
 }

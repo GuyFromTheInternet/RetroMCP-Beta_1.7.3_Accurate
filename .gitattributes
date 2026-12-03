@@ -5,5 +5,5 @@
 *.bat           text eol=crlf
 
 
-# Mappings, attributes and patches are read byte for byte; keep their LF line endings on every checkout
-data/** -text
+# Mappings, attributes and patches are read byte for byte: LF on every checkout, whatever core.autocrlf says
+data/** text eol=lf

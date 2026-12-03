@@ -47,6 +47,7 @@ check below runs.
 | Mappings | `conf/mappings.tiny` | `conf/<side>.tiny`: Tiny v2, `official` → `named`, with `p` and `v` lines for every variable. `conf/<side>.attributes.tsv` carries what Tiny has no place for: generic signatures, inner classes, enclosing methods, throws lists, and the variable tables (slot, range, type) that go with the `p` and `v` lines. Without these files, `conf/mappings.tiny` is read as before. |
 | Patches | many per version | `conf/<side>.patch`: the 4 client files and 2 server files where Vineflower's output does not compile or compiles to other bytecode |
 | Recompile target | the JDK's default | `-source=8`, the bytecode the patches are checked against |
+| Line endings of the source | the system's: CRLF on Windows, LF elsewhere | LF on every system (Vineflower's `new-line-separator=1`). Patching and `createpatch` follow that option, so patched files and new patches match the rest; set it to 0 for CRLF. |
 | Java the game runs on | the Java that runs RetroMCP | Mojang's Java 8, downloaded by `setup` (see below) |
 | Starting the client | LaunchWrapper | RetroMCP's applet launcher (`src/launcher`, compiled for Java 8). Sounds and music go to `game/resources/<name>`, where b1.7.3 looks for them. |
 | `-runbuild` without a build | starts the unchanged game | stops with a message |

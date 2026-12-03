@@ -11,6 +11,7 @@ import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+import org.jetbrains.java.decompiler.main.extern.IFernflowerPreferences;
 import org.mcphackers.mcp.tasks.Task.Side;
 import org.mcphackers.mcp.tasks.mode.TaskParameter;
 import org.mcphackers.mcp.tasks.mode.TaskParameterMap;
@@ -231,6 +232,17 @@ public class Options {
 			}
 		}
 		return new HashMap<>(ffOptions);
+	}
+
+	/**
+	 * The line separator of the decompiled source: the decompiler's new-line-separator option (short name nls), 1 for LF
+	 * (Vineflower's default on every system), 0 for CRLF. Patching and making patches use it too, so the patched files and
+	 * the patches match the rest of the source; the diff library would otherwise take the system's, CRLF on Windows.
+	 */
+	public String getSourceLineSeparator() {
+		Map<String, Object> ff = getFernflowerOptions();
+		Object nls = ff.getOrDefault(IFernflowerPreferences.NEW_LINE_SEPARATOR, ff.get("nls"));
+		return nls != null && "0".equals(nls.toString().trim()) ? "\r\n" : "\n";
 	}
 
 	public Side getSide() {
