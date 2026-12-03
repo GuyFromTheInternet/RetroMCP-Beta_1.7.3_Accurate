@@ -1,0 +1,40 @@
+--- net/minecraft/world/level/MobSpawner.java
++++ net/minecraft/world/level/MobSpawner.java
+@@ -106,19 +106,20 @@
+                                             float zd = zz - spawnPos.z;
+                                             float sd = xd * xd + yd * yd + zd * zd;
+                                             if (!(sd < 576.0F)) {
++                                                Mob tmp;
+                                                 try {
+-                                                    var46 = (Mob)mobSpawnerData.mobClass.getConstructor(Level.class).newInstance(level);
++                                                    tmp = (Mob)mobSpawnerData.mobClass.getConstructor(Level.class).newInstance(level);
+                                                 } catch (Exception sw) {
+                                                     sw.printStackTrace();
+                                                     return count;
+                                                 }
+ 
+-                                                var46.moveTo(xx, yy, zz, level.random.nextFloat() * 360.0F, 0.0F);
+-                                                if (var46.canSpawn()) {
++                                                tmp.moveTo(xx, yy, zz, level.random.nextFloat() * 360.0F, 0.0F);
++                                                if (tmp.canSpawn()) {
+                                                     clusterSize++;
+-                                                    level.addEntity(var46);
+-                                                    finalizeMobSettings(var46, level, xx, yy, zz);
+-                                                    if (clusterSize >= var46.getMaxSpawnClusterSize()) {
++                                                    level.addEntity(tmp);
++                                                    finalizeMobSettings(tmp, level, xx, yy, zz);
++                                                    if (clusterSize >= tmp.getMaxSpawnClusterSize()) {
+                                                         continue label130;
+                                                     }
+                                                 }
+--- net/minecraft/world/level/levelgen/feature/BasicTree.java
++++ net/minecraft/world/level/levelgen/feature/BasicTree.java
+@@ -122,7 +122,7 @@
+     }
+ 
+     float treeShape(int y) {
+-        if (y < this.height * 0.3) {
++        if (y < (float)this.height * 0.3) {
+             return -1.618F;
+         }
+ 

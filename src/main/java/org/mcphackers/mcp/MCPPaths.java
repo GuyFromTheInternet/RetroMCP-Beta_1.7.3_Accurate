@@ -35,6 +35,10 @@ public class MCPPaths {
 	public static final String GAMEDIR = PROJECT + "game/";
 
 	public static final String MAPPINGS = CONF + "mappings.tiny";
+	/** Mappings of one side, official -> named, with parameter and local variable names */
+	public static final String MAPPINGS_SIDE = CONF + "%s.tiny";
+	/** Generic signatures, inner classes, throws lists and variable tables in the named namespace (see ClassAttributes) */
+	public static final String ATTRIBUTES = CONF + "%s.attributes.tsv";
 	public static final String EXC = CONF + "exceptions.exc";
 	public static final String ACCESS = CONF + "%s.access";
 	public static final String CONF_PATCHES = CONF + "%s.patch";

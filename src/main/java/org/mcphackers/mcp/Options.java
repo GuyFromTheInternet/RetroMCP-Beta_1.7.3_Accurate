@@ -64,7 +64,9 @@ public class Options {
 						} catch (IllegalArgumentException ignored) {
 						}
 					} else if (key.equals("versionUrl")) {
-						VersionParser.mappingsJson = value;
+						if (!value.equals(VersionParser.UPSTREAM_JSON)) {
+							VersionParser.mappingsJson = value;
+						}
 					} else if (key.equals("workingDir")) {
 						workingDir = Paths.get(value);
 					} else {

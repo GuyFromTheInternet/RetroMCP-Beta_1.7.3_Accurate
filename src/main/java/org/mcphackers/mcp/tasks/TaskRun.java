@@ -4,6 +4,8 @@ import static org.mcphackers.mcp.MCPPaths.*;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -11,12 +13,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import org.json.JSONArray;
 import org.mcphackers.mcp.MCP;
 import org.mcphackers.mcp.MCPPaths;
+import org.mcphackers.mcp.start.AppletLauncher;
 import org.mcphackers.mcp.tasks.mode.TaskParameter;
 import org.mcphackers.mcp.tools.Util;
 import org.mcphackers.mcp.tools.versions.json.Rule;
@@ -27,6 +32,24 @@ import org.mcphackers.mcp.tools.versions.json.Version.Arguments;
 public class TaskRun extends TaskStaged {
 
 	public static final List<String> SERVER_MAIN = Arrays.asList("net.minecraft.server.Main", "net.minecraft.server.MinecraftServer", "com.mojang.minecraft.server.MinecraftServer");
+	/** Mojang's launcher JSONs start applet versions through launchwrapper, which runs on Java 8 only */
+	public static final String LAUNCHWRAPPER = "net.minecraft.launchwrapper.Launch";
+	public static final String APPLET_LAUNCHER_JAR = LIB + "retromcp/applet-launcher.jar";
+
+	/** Writes the jar with RetroMCP's applet launcher (one class) the game runs with instead of launchwrapper. */
+	public static Path appletLauncher(MCP mcp) throws IOException {
+		Path jar = MCPPaths.get(mcp, APPLET_LAUNCHER_JAR);
+		String entry = AppletLauncher.class.getName().replace('.', '/') + ".class";
+		Files.createDirectories(jar.getParent());
+		try (InputStream in = AppletLauncher.class.getClassLoader().getResourceAsStream(entry);
+			 OutputStream os = Files.newOutputStream(jar); JarOutputStream out = new JarOutputStream(os)) {
+			if (in == null) throw new IOException("RetroMCP's jar has no " + entry);
+			out.putNextEntry(new JarEntry(entry));
+			out.write(Util.readAllBytes(in));
+			out.closeEntry();
+		}
+		return jar;
+	}
 
 	public TaskRun(Side side, MCP instance) {
 		super(side, instance);
@@ -152,13 +175,17 @@ public class TaskRun extends TaskStaged {
 		return MCPPaths.get(mcp, MCPPaths.PROJECT, side).relativize(MCPPaths.get(mcp, GAMEDIR, side));
 	}
 
-	private static List<Path> getClasspath(MCP mcp, Side side, Side runSide, boolean runBuild, boolean fullBuild) {
+	private static List<Path> getClasspath(MCP mcp, Side side, Side runSide, boolean runBuild, boolean fullBuild) throws IOException {
 		List<Path> cpList = new ArrayList<>(mcp.getLibraries());
 		if (runBuild) {
-			if (fullBuild) {
-				cpList.add(MCPPaths.get(mcp, BUILD_JAR, runSide));
-			} else {
-				cpList.add(MCPPaths.get(mcp, BUILD_ZIP, runSide));
+			// without this check a missing build would silently run the unchanged game
+			Path build = MCPPaths.get(mcp, fullBuild ? BUILD_JAR : BUILD_ZIP, runSide);
+			if (!Files.exists(build)) {
+				throw new IOException(build + " does not exist: run build first, with the same full build option ("
+						+ (fullBuild ? "on" : "off") + ")");
+			}
+			cpList.add(build);
+			if (!fullBuild) {
 				cpList.add(MCPPaths.get(mcp, JAR_ORIGINAL, runSide));
 			}
 		} else {
@@ -185,12 +212,19 @@ public class TaskRun extends TaskStaged {
 						mcp.log("Start class not found");
 						return;
 					}
+					boolean applet = side == Side.CLIENT && LAUNCHWRAPPER.equals(main);
+					if (applet) {
+						main = AppletLauncher.class.getName();
+					}
 					mcp.log("Using main class: " + main);
 
 					boolean runBuild = mcp.getOptions().getBooleanParameter(TaskParameter.RUN_BUILD);
 					boolean fullBuild = mcp.getOptions().getBooleanParameter(TaskParameter.FULL_BUILD);
 					String[] runArgs = mcp.getOptions().getStringArrayParameter(TaskParameter.RUN_ARGS);
 					List<Path> cpList = getClasspath(mcp, mcpSide, side, runBuild, fullBuild);
+					if (applet) {
+						cpList.add(appletLauncher(mcp));
+					}
 
 					List<String> classPath = new ArrayList<>();
 					cpList.forEach(p -> classPath.add(p.toAbsolutePath().toString()));

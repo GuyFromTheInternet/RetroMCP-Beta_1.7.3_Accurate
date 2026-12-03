@@ -1,63 +1,91 @@
 package org.mcphackers.mcp.tools.fernflower;
 
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
-import de.fernflower.main.decompiler.BaseDecompiler;
-import de.fernflower.main.decompiler.DirectoryResultSaver;
-import de.fernflower.main.extern.IBytecodeProvider;
-import de.fernflower.main.extern.IFernflowerPreferences;
-import de.fernflower.util.InterpreterUtil;
+import org.jetbrains.java.decompiler.main.decompiler.BaseDecompiler;
+import org.jetbrains.java.decompiler.main.decompiler.DirectoryResultSaver;
 import org.mcphackers.mcp.MCP;
 import org.mcphackers.mcp.tasks.ProgressListener;
 import org.mcphackers.mcp.tasks.mode.TaskParameter;
 
-public class Decompiler implements IBytecodeProvider {
-	public final DecompileLogger log;
+/**
+ * Decompiles the remapped jar with Vineflower. Classes of the ignored packages (bundled third-party libraries) are not
+ * decompiled; the decompiler reads them as a library.
+ */
+public class Decompiler {
+	private final ProgressListener listener;
 	private final Path source;
 	private final List<Path> libraries;
 	private final Path destination;
-	private final Map<String, Object> mapOptions;
-	private final ZipFileCache openZips = new ZipFileCache();
+	private final Map<String, Object> options;
+	private final String[] ignored;
 
 	public Decompiler(ProgressListener listener, Path source, Path out, List<Path> libs, MCP mcp) {
+		this.listener = listener;
 		this.source = source;
 		this.libraries = libs;
 		this.destination = out;
-		this.log = new DecompileLogger(listener);
-		this.mapOptions = mcp.getOptions().getFernflowerOptions();
-		this.mapOptions.put(IFernflowerPreferences.REMOVE_BRIDGE, mcp.getOptions().getBooleanParameter(TaskParameter.GUESS_GENERICS) ? "1" : "0");
+		this.options = mcp.getOptions().getFernflowerOptions();
+		String[] ign = mcp.getOptions().getStringArrayParameter(TaskParameter.IGNORED_PACKAGES);
+		this.ignored = ign == null ? new String[0] : ign;
+	}
+
+	private boolean isIgnored(String entry) {
+		for (String p : ignored) {
+			String prefix = p.replace('.', '/');
+			if (!prefix.isEmpty() && (entry.startsWith(prefix + "/") || entry.equals(prefix + ".class"))) return true;
+		}
+		return false;
 	}
 
 	public void decompile() throws IOException {
-		BaseDecompiler decompiler = new BaseDecompiler(this, new DirectoryResultSaver(destination.toFile()), mapOptions, log/*, javadocs.exists() ? new TinyJavadocProvider(javadocs) : null*/);
-		for (Path lib : libraries) {
-			if (Files.exists(lib))
-				decompiler.addSpace(lib.toAbsolutePath().toFile(), false);
+		Path dir = source.toAbsolutePath().getParent();
+		Path classes = dir.resolve("decompile-classes.jar"), bundled = dir.resolve("decompile-libraries.jar");
+		int count = 0;
+		try (ZipFile z = new ZipFile(source.toFile());
+			 ZipOutputStream a = new ZipOutputStream(Files.newOutputStream(classes));
+			 ZipOutputStream b = new ZipOutputStream(Files.newOutputStream(bundled))) {
+			for (Enumeration<? extends ZipEntry> en = z.entries(); en.hasMoreElements(); ) {
+				ZipEntry e = en.nextElement();
+				if (e.isDirectory() || !e.getName().endsWith(".class")) continue;
+				boolean lib = isIgnored(e.getName());
+				ZipOutputStream o = lib ? b : a;
+				if (!lib && !e.getName().contains("$")) count++;
+				o.putNextEntry(new ZipEntry(e.getName()));
+				try (InputStream in = z.getInputStream(e)) {
+					copy(in, o);
+				}
+				o.closeEntry();
+			}
 		}
-		decompiler.addSpace(source.toAbsolutePath().toFile(), true);
-		decompiler.decompileContext();
-		this.openZips.close();
+		try {
+			Files.createDirectories(destination);
+			BaseDecompiler decompiler = new BaseDecompiler(new DirectoryResultSaver(destination.toFile()), options, new DecompileLogger(listener, count));
+			for (Path lib : libraries) {
+				if (Files.exists(lib)) decompiler.addLibrary(lib.toAbsolutePath().toFile());
+			}
+			decompiler.addLibrary(bundled.toFile());
+			decompiler.addSource(classes.toFile());
+			decompiler.decompileContext();
+		} finally {
+			Files.deleteIfExists(classes);
+			Files.deleteIfExists(bundled);
+		}
 	}
 
-	@Override
-	public byte[] getBytecode(String externalPath, String internalPath) throws IOException {
-		if (internalPath == null) {
-			File file = new File(externalPath);
-			return InterpreterUtil.getBytes(file);
-		} else {
-			final ZipFile archive = this.openZips.get(externalPath);
-			final ZipEntry entry = archive.getEntry(internalPath);
-			if (entry == null) {
-				throw new IOException("Entry not found: " + internalPath);
-			}
-			return InterpreterUtil.getBytes(archive, entry);
-		}
+	private static void copy(InputStream in, OutputStream out) throws IOException {
+		byte[] buf = new byte[65536];
+		int n;
+		while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
 	}
 }

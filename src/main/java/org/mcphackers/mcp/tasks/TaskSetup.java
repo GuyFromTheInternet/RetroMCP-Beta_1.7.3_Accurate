@@ -4,12 +4,9 @@ import static org.mcphackers.mcp.MCPPaths.*;
 
 import java.io.BufferedWriter;
 import java.io.InputStream;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import org.json.JSONObject;
 import org.mcphackers.mcp.MCP;
@@ -54,26 +51,17 @@ public class TaskSetup extends TaskStaged {
 						chosenVersion = mcp.inputString(TaskMode.SETUP.getFullName(), MCP.TRANSLATOR.translateKey("task.setup.selectVersion"));
 					}
 
-					InputStream versionStream;
-					try {
-						versionStream = new URL(chosenVersionData.url).openStream();
-					} catch (MalformedURLException ex) {
-						versionStream = Files.newInputStream(MCPPaths.get(mcp, chosenVersionData.url));
+					JSONObject versionJsonObj;
+					try (InputStream versionStream = FileUtil.openLocation(chosenVersionData.url, mcp.getWorkingDir())) {
+						versionJsonObj = new JSONObject(new String(Util.readAllBytes(versionStream), StandardCharsets.UTF_8));
 					}
-					JSONObject versionJsonObj = new JSONObject(new String(Util.readAllBytes(versionStream), StandardCharsets.UTF_8));
 					Version versionJson = Version.from(versionJsonObj);
 					FileUtil.createDirectories(MCPPaths.get(mcp, CONF));
 
 					if (chosenVersionData.resources != null) {
 						setProgress(getLocalizedStage("download", chosenVersionData.resources), 2);
-						try {
-							URL url = new URL(chosenVersionData.resources);
-							FileUtil.extract(url.openStream(), MCPPaths.get(mcp, CONF));
-						} catch (MalformedURLException e) {
-							Path p = Paths.get(chosenVersionData.resources);
-							if (Files.exists(p)) {
-								FileUtil.extract(p, MCPPaths.get(mcp, CONF));
-							}
+						try (InputStream resources = FileUtil.openLocation(chosenVersionData.resources, mcp.getWorkingDir())) {
+							FileUtil.extract(resources, MCPPaths.get(mcp, CONF));
 						}
 					}
 

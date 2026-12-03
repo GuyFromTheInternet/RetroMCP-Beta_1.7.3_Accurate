@@ -17,7 +17,8 @@ import org.mcphackers.mcp.tools.Util;
 
 public class TaskDownloadUpdate extends TaskStaged {
 
-	private static final String API = "https://api.github.com/repos/MCPHackers/RetroMCP-Java/releases/latest";
+	/** null: this fork has no release feed (yet) */
+	private static final String API = null;
 
 	public TaskDownloadUpdate(MCP instance) {
 		super(Side.ANY, instance);
@@ -27,6 +28,11 @@ public class TaskDownloadUpdate extends TaskStaged {
 	protected Stage[] setStages() {
 		return new Stage[]{
 				stage(getLocalizedStage("downloadupdate"), 0, () -> {
+					if (API == null) {
+						// The releases of upstream RetroMCP would replace this fork and its mappings
+						mcp.showMessage(TaskMode.UPDATE_MCP.getFullName(), MCP.TRANSLATOR.translateKey("mcp.noUpdates"), Task.INFO);
+						return;
+					}
 					URL updateURL = new URL(API);
 					InputStream in = updateURL.openStream();
 					JSONObject releaseJson = JSONUtil.parseJSON(in);

@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.channels.Channels;
@@ -151,6 +152,32 @@ public abstract class FileUtil {
 		URLConnection connection = url.openConnection();
 		connection.setRequestProperty("User-Agent", "RetroMCP/" + MCP.VERSION);
 		return connection.getInputStream();
+	}
+
+	/** Prefix of a location inside RetroMCP's own jar */
+	public static final String CLASSPATH = "classpath:";
+
+	/**
+	 * Opens a location of a version list: "classpath:path" (a file in RetroMCP's jar), a URL, or a file path relative to
+	 * the working directory.
+	 */
+	public static InputStream openLocation(String location, Path workingDir) throws IOException {
+		if (location.startsWith(CLASSPATH)) {
+			String path = location.substring(CLASSPATH.length());
+			InputStream in = MCP.class.getClassLoader().getResourceAsStream(path);
+			if (in == null) {
+				throw new IOException("Not in RetroMCP's jar: " + path);
+			}
+			return in;
+		}
+		try {
+			URLConnection connection = new URL(location).openConnection();
+			connection.setRequestProperty("User-Agent", "RetroMCP/" + MCP.VERSION);
+			connection.setConnectTimeout(30000);
+			return connection.getInputStream();
+		} catch (MalformedURLException e) {
+			return Files.newInputStream(workingDir.resolve(location));
+		}
 	}
 
 	public static void deleteDirectoryIfExists(Path path) throws IOException {

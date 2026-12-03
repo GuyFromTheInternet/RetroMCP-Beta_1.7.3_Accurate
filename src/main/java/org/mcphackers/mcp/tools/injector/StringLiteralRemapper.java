@@ -1,8 +1,6 @@
 package org.mcphackers.mcp.tools.injector;
 
-import org.mcphackers.rdi.injector.data.ClassStorage;
-import org.mcphackers.rdi.injector.data.Mappings;
-import org.mcphackers.rdi.injector.transform.Injection;
+import org.mcphackers.mcp.tools.remap.MappingSet;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
@@ -19,12 +17,12 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-public final class StringLiteralRemapper implements Injection {
+public final class StringLiteralRemapper {
 
-    private final Mappings mappings;
+    private final MappingSet mappings;
     private final String[] packagePrefixes;
 
-    private ClassStorage storage;
+    private Map<String, ClassNode> storage;
 
     private Map<String, String> uniqueMethodNameMap;
     private Map<String, String> uniqueFieldNameMap;
@@ -32,7 +30,7 @@ public final class StringLiteralRemapper implements Injection {
     private Map<String, String> nameDescToObfMethodMap;
     private Map<String, String> nameDescToObfFieldMap;
 
-    public StringLiteralRemapper(Mappings mappings, String[] packagePrefixes) {
+    public StringLiteralRemapper(MappingSet mappings, String[] packagePrefixes) {
         this.mappings = mappings;
         this.packagePrefixes = normalize(packagePrefixes);
     }
@@ -54,15 +52,14 @@ public final class StringLiteralRemapper implements Injection {
         return out.toArray(new String[0]);
     }
 
-    @Override
-    public void transform(ClassStorage storage) {
+    public void transform(Map<String, ClassNode> storage) {
         if (packagePrefixes.length == 0) return;
         if (mappings == null || mappings.classes == null || mappings.classes.isEmpty()) {
 
             return;
         }
 
-        int totalClasses = storage.getClasses().size();
+        int totalClasses = storage.values().size();
         StringBuilder prefixes = new StringBuilder();
         for (int i = 0; i < packagePrefixes.length; i++) {
             if (i > 0) prefixes.append(", ");
@@ -79,7 +76,7 @@ public final class StringLiteralRemapper implements Injection {
         try {
             int classesProcessed = 0;
             int rewrites = 0;
-            for (ClassNode cls : storage.getClasses()) {
+            for (ClassNode cls : storage.values()) {
                 if (!isTarget(cls.name)) continue;
                 classesProcessed++;
                 if (cls.methods == null) continue;
@@ -107,19 +104,19 @@ public final class StringLiteralRemapper implements Injection {
     private Map<String, String> buildNameDescIndex(boolean methods) {
         Map<String, String> result = new HashMap<>();
         Set<String> conflicts = new HashSet<>();
-        for (ClassNode cls : storage.getClasses()) {
+        for (ClassNode cls : storage.values()) {
             if (methods) {
                 if (cls.methods == null) continue;
                 for (MethodNode m : cls.methods) {
                     if ("<init>".equals(m.name) || "<clinit>".equals(m.name)) continue;
-                    String obf = mappings.methods.optGet(cls.name, m.desc, m.name);
+                    String obf = mappings.methods.get(MappingSet.methodKey(cls.name, m.name, m.desc));
                     if (obf == null || obf.equals(m.name)) continue;
                     indexUnique(result, conflicts, m.name + "|" + m.desc, obf);
                 }
             } else {
                 if (cls.fields == null) continue;
                 for (FieldNode f : cls.fields) {
-                    String obf = mappings.fields.optGet(cls.name, f.desc, f.name);
+                    String obf = mappings.fields.get(MappingSet.fieldKey(cls.name, f.name, f.desc));
                     if (obf == null || obf.equals(f.name)) continue;
                     indexUnique(result, conflicts, f.name + "|" + f.desc, obf);
                 }
@@ -131,19 +128,19 @@ public final class StringLiteralRemapper implements Injection {
     private Map<String, String> buildUniqueNameIndex(boolean methods) {
         Map<String, String> result = new HashMap<>();
         Set<String> conflicts = new HashSet<>();
-        for (ClassNode cls : storage.getClasses()) {
+        for (ClassNode cls : storage.values()) {
             if (methods) {
                 if (cls.methods == null) continue;
                 for (MethodNode m : cls.methods) {
                     if ("<init>".equals(m.name) || "<clinit>".equals(m.name)) continue;
-                    String obf = mappings.methods.optGet(cls.name, m.desc, m.name);
+                    String obf = mappings.methods.get(MappingSet.methodKey(cls.name, m.name, m.desc));
                     if (obf == null || obf.equals(m.name)) continue;
                     indexUnique(result, conflicts, m.name, obf);
                 }
             } else {
                 if (cls.fields == null) continue;
                 for (FieldNode f : cls.fields) {
-                    String obf = mappings.fields.optGet(cls.name, f.desc, f.name);
+                    String obf = mappings.fields.get(MappingSet.fieldKey(cls.name, f.name, f.desc));
                     if (obf == null || obf.equals(f.name)) continue;
                     indexUnique(result, conflicts, f.name, obf);
                 }
@@ -249,8 +246,8 @@ public final class StringLiteralRemapper implements Injection {
             if (mappedOwner == null) continue;
 
             String mappedName = isField
-                    ? mappings.fields.optGet(owner, desc, name)
-                    : mappings.methods.optGet(owner, desc, name);
+                    ? mappings.fields.get(MappingSet.fieldKey(owner, name, desc))
+                    : mappings.methods.get(MappingSet.methodKey(owner, name, desc));
             String mappedDesc = remapDescriptor(desc);
 
             ownerLdc.cst = mappedOwner;
@@ -311,7 +308,7 @@ public final class StringLiteralRemapper implements Injection {
             String desc = findFieldDesc(owner, name);
             if (desc == null) continue;
 
-            String mapped = mappings.fields.optGet(owner, desc, name);
+            String mapped = mappings.fields.get(MappingSet.fieldKey(owner, name, desc));
             if (mapped != null && !mapped.equals(name)) {
                 nameLdc.cst = mapped;
                 rewrites++;
@@ -356,7 +353,7 @@ public final class StringLiteralRemapper implements Injection {
         String current = ownerInternalName;
 
         while (current != null) {
-            ClassNode cls = storage.getClass(current);
+            ClassNode cls = storage.get(current);
             if (cls == null) break;
             if (cls.fields != null) {
                 for (FieldNode f : cls.fields) {

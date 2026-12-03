@@ -17,6 +17,7 @@ mcp.versionList.loading = Loading...
 mcp.versionList.reload = Reload version list
 mcp.checkUpdate = Check for updates
 mcp.upToDate = Up to date!
+mcp.noUpdates = This RetroMCP is a fork with accurate mappings and gets no updates from RetroMCP. Get new versions where you got this one.
 mcp.viewDir = View working directory
 mcp.changeDir = Change working directory
 mcp.enterDir = Enter a path to a directory

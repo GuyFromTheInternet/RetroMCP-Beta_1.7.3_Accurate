@@ -1,8 +1,6 @@
 package org.mcphackers.mcp.tools.versions;
 
 import java.io.InputStream;
-import java.net.URL;
-import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -17,12 +15,16 @@ import java.util.Map;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.mcphackers.mcp.tools.FileUtil;
 import org.mcphackers.mcp.tools.JSONUtil;
 import org.mcphackers.mcp.tools.versions.json.VersionMetadata;
 
 public class VersionParser {
 
-	public static final String DEFAULT_JSON = "https://mcphackers.org/versionsV3/versions.json";
+	/** The versions this RetroMCP has accurate mappings for, inside its jar */
+	public static final String DEFAULT_JSON = FileUtil.CLASSPATH + "accurate/versions.json";
+	/** The list of upstream RetroMCP. Its mappings are not used here: an options.cfg that names it gets the default list. */
+	public static final String UPSTREAM_JSON = "https://mcphackers.org/versionsV3/versions.json";
 	public static String mappingsJson = DEFAULT_JSON;
 
 	private final Map<String, VersionData> versions = new HashMap<>();
@@ -38,11 +40,13 @@ public class VersionParser {
 		if (Files.exists(versions)) {
 			in = Files.newInputStream(versions);
 		} else {
-			URLConnection connect = new URL(url).openConnection();
-			connect.setConnectTimeout(30000);
-			in = connect.getInputStream();
+			in = FileUtil.openLocation(url, Paths.get(""));
 		}
-		return JSONUtil.parseJSONArray(in);
+		try {
+			return JSONUtil.parseJSONArray(in);
+		} finally {
+			in.close();
+		}
 	}
 
 	public void addVersionsFromURL(String url) {

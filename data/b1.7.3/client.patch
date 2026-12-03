@@ -1,0 +1,90 @@
+--- argo/jdom/JsonNodeDoesNotMatchChainedJsonNodeSelectorException.java
++++ argo/jdom/JsonNodeDoesNotMatchChainedJsonNodeSelectorException.java
+@@ -37,7 +37,7 @@
+         StringBuilder result = new StringBuilder();
+ 
+         for (int i = failPath.size() - 1; i >= 0; i--) {
+-            result.append(failPath.get(i).shortForm());
++            result.append(((JsonNodeSelector)failPath.get(i)).shortForm());
+             if (i != 0) {
+                 result.append(".");
+             }
+--- net/minecraft/client/renderer/Textures.java
++++ net/minecraft/client/renderer/Textures.java
+@@ -54,28 +54,28 @@
+         }
+ 
+         try {
+-            cached = null;
++            int[] pixels = null;
+             if (resourceName.startsWith("##")) {
+-                cached = this.getPixels(this.makeStrip(this.readImage(skin.getResource(resourceName.substring(2)))));
++                pixels = this.getPixels(this.makeStrip(this.readImage(skin.getResource(resourceName.substring(2)))));
+             } else if (resourceName.startsWith("%clamp%")) {
+                 this.clamp = true;
+-                cached = this.getPixels(this.readImage(skin.getResource(resourceName.substring(7))));
++                pixels = this.getPixels(this.readImage(skin.getResource(resourceName.substring(7))));
+                 this.clamp = false;
+             } else if (resourceName.startsWith("%blur%")) {
+                 this.blur = true;
+-                cached = this.getPixels(this.readImage(skin.getResource(resourceName.substring(6))));
++                pixels = this.getPixels(this.readImage(skin.getResource(resourceName.substring(6))));
+                 this.blur = false;
+             } else {
+                 InputStream in = skin.getResource(resourceName);
+                 if (in == null) {
+-                    cached = this.getPixels(this.missingTexImage);
++                    pixels = this.getPixels(this.missingTexImage);
+                 } else {
+-                    cached = this.getPixels(this.readImage(in));
++                    pixels = this.getPixels(this.readImage(in));
+                 }
+             }
+ 
+-            this.pixelsMap.put(resourceName, cached);
+-            return cached;
++            this.pixelsMap.put(resourceName, pixels);
++            return pixels;
+         } catch (IOException e) {
+             e.printStackTrace();
+             int[] pixels = this.getPixels(this.missingTexImage);
+--- net/minecraft/world/level/MobSpawner.java
++++ net/minecraft/world/level/MobSpawner.java
+@@ -106,19 +106,20 @@
+                                             float zd = zz - spawnPos.z;
+                                             float sd = xd * xd + yd * yd + zd * zd;
+                                             if (!(sd < 576.0F)) {
++                                                Mob tmp;
+                                                 try {
+-                                                    var46 = (Mob)mobSpawnerData.mobClass.getConstructor(Level.class).newInstance(level);
++                                                    tmp = (Mob)mobSpawnerData.mobClass.getConstructor(Level.class).newInstance(level);
+                                                 } catch (Exception sw) {
+                                                     sw.printStackTrace();
+                                                     return count;
+                                                 }
+ 
+-                                                var46.moveTo(xx, yy, zz, level.random.nextFloat() * 360.0F, 0.0F);
+-                                                if (var46.canSpawn()) {
++                                                tmp.moveTo(xx, yy, zz, level.random.nextFloat() * 360.0F, 0.0F);
++                                                if (tmp.canSpawn()) {
+                                                     clusterSize++;
+-                                                    level.addEntity(var46);
+-                                                    finalizeMobSettings(var46, level, xx, yy, zz);
+-                                                    if (clusterSize >= var46.getMaxSpawnClusterSize()) {
++                                                    level.addEntity(tmp);
++                                                    finalizeMobSettings(tmp, level, xx, yy, zz);
++                                                    if (clusterSize >= tmp.getMaxSpawnClusterSize()) {
+                                                         continue label130;
+                                                     }
+                                                 }
+--- net/minecraft/world/level/levelgen/feature/BasicTree.java
++++ net/minecraft/world/level/levelgen/feature/BasicTree.java
+@@ -122,7 +122,7 @@
+     }
+ 
+     float treeShape(int y) {
+-        if (y < this.height * 0.3) {
++        if (y < (float)this.height * 0.3) {
+             return -1.618F;
+         }
+ 

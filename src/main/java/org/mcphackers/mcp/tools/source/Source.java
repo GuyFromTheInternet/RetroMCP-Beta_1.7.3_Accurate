@@ -34,7 +34,7 @@ public abstract class Source {
 				for (Source srcModify : modify) {
 					srcModify.apply(className, source);
 				}
-				Files.write(file, source.toString().getBytes());
+				Files.write(file, source.toString().getBytes(StandardCharsets.UTF_8));
 				return FileVisitResult.CONTINUE;
 			}
 		});
